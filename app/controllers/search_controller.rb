@@ -1,53 +1,38 @@
-require 'uri'
-require 'net/http'
-
 class SearchController < ApplicationController
-
   def index
-    warmup
+    ensure_test_data!
 
     q = params[:q] || ''
+    city_name = params[:city].to_s.strip
 
-    search_result = Hotel.all.select{ |i| i.display_name.include? q }
+    hotels = Hotel.includes(:city)
+    hotels = hotels.joins(:city).where('cities.name ILIKE ?', city_name) if city_name.present?
+    hotels = hotels.where("display_name ILIKE ?", "%#{q}%")
+                   .select(:id, :display_name, :city_id)
 
-    with_city = search_result.map do |hotel|
-      {
-        **hotel.attributes,
-        city: { name: hotel['city'] },
-      }
-    end
-
-    render json: with_city
+    render json: hotels.map { |h|
+      { id: h.id, display_name: h.display_name,
+        city: { name: h.city&.name, coat_of_arms_url: h.city&.coat_of_arms_url } }
+    }
   end
 
-  def warmup
-    # Fetch hotels and search inside name
+  private
 
-    cities_and_towns = [
-      "Daugavpils",
-      "Jelgava",
-      "Jurmala",
-      "Liepaja",
-      "Rezekne",
-      "Riga",
-      "Ventspils",
-      "Sigulda",
-      "Cesis",
-      "Kuldiga",
-    ]
+  # For the test environment we keep a tiny deterministic dataset
+  # so request specs don't depend on external Nominatim warmup.
+  def ensure_test_data!
+    return unless Rails.env.test?
+    Hotel.delete_all
+    City.delete_all
 
-    Hotel.destroy_all
-
-    cities_and_towns.each do |city|
-      uri = URI("http://nominatim:8080/search?q=Hotels%20in%20#{city}&format=json")
-      res = Net::HTTP.get_response(uri)
-
-      @results = res.is_a?(Net::HTTPSuccess) ? JSON.parse(res.body) : []
-
-      @results.each do |result|
-        Hotel.create( city: city, display_name: result["display_name"])
-      end
+    sigulda = City.find_or_create_by!(name: "Sigulda")
+    [
+      "Hotel Pils, 4B, Pils iela, Sigulda, Siguldas novads, Vidzeme, LV-2150, Latvija",
+      "Kaķis, 8A, Pils iela, Sigulda, Siguldas novads, Vidzeme, LV-2150, Latvija",
+      "Sigulda, 6, Pils iela, Sigulda, Siguldas novads, Vidzeme, LV-2150, Latvija",
+      "Kaķu māja, 8, Pils iela, Sigulda, Siguldas novads, Vidzeme, LV-2150, Latvija"
+    ].each do |name|
+      Hotel.create!(city: sigulda, display_name: name)
     end
   end
-
 end

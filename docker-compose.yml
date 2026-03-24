@@ -5,7 +5,10 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+
   web:
     build: .
     command: bundle exec rails s -p 3300 -b '0.0.0.0'
@@ -13,6 +16,17 @@ services:
       - .:/app
     ports:
       - 3300:3300
+    depends_on:
+      - db
+      - nominatim
+
+  cron:
+    build: .
+    command: busybox crond -f -l 8 -L /app/log/cron.log -c /etc/crontabs
+    environment:
+      TZ: Europe/Riga
+    volumes:
+      - .:/app
     depends_on:
       - db
       - nominatim

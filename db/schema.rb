@@ -10,15 +10,27 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2023_11_15_194943) do
+ActiveRecord::Schema[7.1].define(version: 2026_03_20_190500) do
   # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_trgm"
   enable_extension "plpgsql"
 
+  create_table "cities", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "coat_of_arms_url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_cities_on_name", unique: true
+  end
+
   create_table "hotels", force: :cascade do |t|
-    t.string "city"
     t.text "display_name"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "city_id", null: false
+    t.index ["city_id"], name: "index_hotels_on_city_id"
+    t.index ["display_name"], name: "index_hotels_on_display_name_trgm", opclass: :gin_trgm_ops, using: :gin
   end
 
+  add_foreign_key "hotels", "cities"
 end

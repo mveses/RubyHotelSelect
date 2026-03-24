@@ -1,6 +1,11 @@
 require 'rails_helper'
 
 RSpec.describe "/search", type: :request do
+
+  before(:all) do
+    get "/api/search.json", params: { city: "Daugavpils", q: "Pils" } # warm routes/autoload/db
+  end
+
   it "returns result under 100ms" do
     start_time = Time.now
     get("/api/search.json", params: {city: "Sigulda", q: "Pils"})

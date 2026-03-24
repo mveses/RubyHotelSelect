@@ -1,0 +1,7 @@
+SHELL=/bin/sh
+PATH=/usr/local/bundle/bin:/usr/local/bin:/usr/bin:/bin
+CRON_TZ=Europe/Riga
+RAILS_ENV=development
+BUNDLE_GEMFILE=/app/Gemfile
+
+0 0 * * * echo "$(date -u) warmup tick" >> /app/log/cron_heartbeat.log 2>&1; cd /app && bundle exec rake hotels:warmup >> /app/log/cron.log 2>&1
